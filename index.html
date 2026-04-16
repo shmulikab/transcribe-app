@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>תמלול קובץ שמע</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,.10);
+      padding: 36px 40px;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    h1 { font-size: 1.6rem; color: #1a1a2e; margin-bottom: 6px; }
+    .subtitle { color: #666; font-size: .95rem; margin-bottom: 28px; }
+
+    /* API Key banner */
+    .api-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f3f4ff;
+      border: 1px solid #c7c7ef;
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin-bottom: 20px;
+      gap: 10px;
+    }
+
+    .api-banner span { font-size: .88rem; color: #555; }
+    .api-banner strong { color: #4f46e5; }
+
+    .change-key-btn {
+      background: none;
+      border: 1px solid #c7c7ef;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: .82rem;
+      color: #4f46e5;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .change-key-btn:hover { background: #ede9ff; }
+
+    /* API Key modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.4);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.visible { display: flex; }
+
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      padding: 30px 32px;
+      width: 90%;
+      max-width: 460px;
+      box-shadow: 0 8px 40px rgba(0,0,0,.18);
+    }
+
+    .modal h2 { font-size: 1.15rem; color: #1a1a2e; margin-bottom: 8px; }
+    .modal p { font-size: .88rem; color: #666; margin-bottom: 18px; line-height: 1.5; }
+
+    .modal-input-row { display: flex; gap: 8px; margin-bottom: 16px; }
+
+    .modal-input-row input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: .95rem;
+      outline: none;
+      direction: ltr;
+    }
+    .modal-input-row input:focus { border-color: #4f46e5; }
+
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-start; }
+
+    .btn-save {
+      padding: 10px 22px;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-save:hover { background: #3730a3; }
+
+    .btn-cancel {
+      padding: 10px 18px;
+      background: #f3f4f6;
+      color: #555;
+      border: none;
+      border-radius: 8px;
+      font-size: .95rem;
+      cursor: pointer;
+    }
+    .btn-cancel:hover { background: #e5e7eb; }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 2px dashed #c7c7ef;
+      border-radius: 12px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: background .2s, border-color .2s;
+      background: #fafafe;
+      position: relative;
+    }
+    .drop-zone.drag-over { background: #ede9ff; border-color: #4f46e5; }
+    .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .drop-icon { font-size: 2.4rem; margin-bottom: 10px; }
+    .drop-text { color: #555; font-size: 1rem; }
+    .drop-text strong { color: #4f46e5; }
+    .drop-hint { color: #999; font-size: .82rem; margin-top: 6px; }
+
+    /* Output format selector */
+    .format-section { margin-top: 16px; }
+    .format-section label { display: block; font-size: .88rem; color: #444; font-weight: 600; margin-bottom: 10px; }
+    .format-options { display: flex; gap: 10px; }
+    .format-option {
+      flex: 1; padding: 10px 12px; border: 2px solid #ddd;
+      border-radius: 10px; cursor: pointer; text-align: center;
+      transition: border-color .2s, background .2s; background: #fafafa;
+    }
+    .format-option:hover { border-color: #a5b4fc; background: #f5f3ff; }
+    .format-option input { display: none; }
+    .format-option.selected { border-color: #4f46e5; background: #f0efff; }
+    .format-option .fmt-icon { font-size: 1.3rem; display: block; margin-bottom: 4px; }
+    .format-option .fmt-name { font-size: .88rem; font-weight: 700; color: #333; }
+    .format-option .fmt-desc { font-size: .75rem; color: #888; margin-top: 2px; }
+
+    /* File info */
+    .file-info {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 14px;
+      background: #f3f4ff;
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+    .file-info.visible { display: flex; }
+    .file-icon { font-size: 1.4rem; }
+    .file-name { flex: 1; font-size: .92rem; color: #333; word-break: break-all; }
+    .remove-btn {
+      background: none; border: none; cursor: pointer;
+      font-size: 1.1rem; color: #999; padding: 2px 6px; border-radius: 4px;
+    }
+    .remove-btn:hover { background: #ddd; color: #333; }
+
+    /* Transcribe button */
+    .transcribe-btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 13px;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s, opacity .2s;
+    }
+    .transcribe-btn:hover:not(:disabled) { background: #3730a3; }
+    .transcribe-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+    /* Spinner */
+    .spinner { display: none; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; color: #4f46e5; font-size: .95rem; }
+    .spinner.visible { display: flex; }
+    .spin { width: 22px; height: 22px; border: 3px solid #c7c7ef; border-top-color: #4f46e5; border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Error */
+    .error-box { display: none; margin-top: 16px; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 8px; padding: 12px 16px; color: #b91c1c; font-size: .9rem; }
+    .error-box.visible { display: block; }
+
+    /* Result */
+    .result-section { display: none; margin-top: 24px; }
+    .result-section.visible { display: block; }
+    .result-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .result-label { font-weight: 700; color: #1a1a2e; font-size: 1rem; }
+
+    .download-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .download-btn {
+      display: flex; align-items: center; gap: 6px;
+      padding: 8px 16px; color: #fff;
+      border: none; border-radius: 8px; font-size: .88rem; font-weight: 600;
+      cursor: pointer; transition: background .2s;
+    }
+    .download-btn.txt { background: #10b981; }
+    .download-btn.txt:hover { background: #059669; }
+    .download-btn.word { background: #2563eb; }
+    .download-btn.word:hover { background: #1d4ed8; }
+    .download-btn.vtt { background: #7c3aed; }
+    .download-btn.vtt:hover { background: #6d28d9; }
+
+    textarea#transcript {
+      width: 100%; min-height: 220px;
+      border: 1px solid #ddd; border-radius: 8px;
+      padding: 14px; font-size: .95rem;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      resize: vertical; color: #222; line-height: 1.7;
+      outline: none; direction: rtl;
+    }
+    textarea#transcript:focus { border-color: #4f46e5; }
+    .char-count { text-align: left; font-size: .78rem; color: #999; margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+<!-- Main card -->
+<div class="card">
+  <h1>תמלול קובץ שמע</h1>
+  <p class="subtitle">טען קובץ שמע וקבל תמליל טקסטואלי בעברית</p>
+
+  <!-- Drop Zone -->
+  <div class="drop-zone" id="dropZone">
+    <input type="file" id="fileInput" accept="audio/*,video/*" />
+    <div class="drop-icon">🎙️</div>
+    <p class="drop-text">גרור קובץ לכאן, או <strong>לחץ לבחירה</strong></p>
+    <p class="drop-hint">MP3, MP4, WAV, M4A, OGG, WEBM ועוד – ללא הגבלת גודל</p>
+  </div>
+
+  <div class="file-info" id="fileInfo">
+    <span class="file-icon">🔊</span>
+    <span class="file-name" id="fileName"></span>
+    <button class="remove-btn" onclick="clearFile()">✕</button>
+  </div>
+
+  <!-- Output format -->
+  <div class="format-section">
+    <label>פורמט פלט רצוי:</label>
+    <div class="format-options">
+      <div class="format-option selected" id="fmt-text" onclick="selectFormat('text')">
+        <span class="fmt-icon">📄</span>
+        <div class="fmt-name">טקסט / Word</div>
+        <div class="fmt-desc">מהיר, זול יותר</div>
+      </div>
+      <div class="format-option" id="fmt-vtt" onclick="selectFormat('vtt')">
+        <span class="fmt-icon">🎬</span>
+        <div class="fmt-name">קובץ VTT עם תזמון</div>
+        <div class="fmt-desc">כתוביות מדויקות</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="transcribe-btn" id="transcribeBtn" onclick="startTranscription()" disabled>תמלל</button>
+
+  <div class="spinner" id="spinner">
+    <div class="spin"></div>
+    <span id="spinnerText">מתמלל...</span>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="result-section" id="resultSection">
+    <div class="result-header">
+      <span class="result-label">תמליל</span>
+      <div class="download-btns">
+        <button class="download-btn txt" onclick="downloadTxt()">⬇ טקסט</button>
+        <button class="download-btn word" onclick="downloadWord()">⬇ Word</button>
+        <button class="download-btn vtt" onclick="downloadVtt()">⬇ קובץ VTT</button>
+      </div>
+    </div>
+    <textarea id="transcript" readonly></textarea>
+    <p class="char-count" id="charCount"></p>
+  </div>
+</div>
+
+<script>
+  const CHUNK_SECONDS = 90;
+  const TARGET_SAMPLE_RATE = 16000;
+  let selectedFile = null;
+  let transcriptSegments = [];
+  let selectedFormat = 'text';
+
+  function selectFormat(fmt) {
+    selectedFormat = fmt;
+    document.getElementById('fmt-text').classList.toggle('selected', fmt === 'text');
+    document.getElementById('fmt-vtt').classList.toggle('selected', fmt === 'vtt');
+  }
+
+  // --- Drop zone ---
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) setFile(fileInput.files[0]); });
+
+  function setFile(file) {
+    selectedFile = file;
+    document.getElementById('fileName').textContent = `${file.name}  (${formatSize(file.size)})`;
+    document.getElementById('fileInfo').classList.add('visible');
+    document.getElementById('transcribeBtn').disabled = false;
+    clearError(); clearResult();
+
+    // קריאת אורך הקובץ
+    const url = URL.createObjectURL(file);
+    const audio = new Audio();
+    audio.src = url;
+    audio.addEventListener('loadedmetadata', () => {
+      const totalSec = Math.round(audio.duration);
+      const m = Math.floor(totalSec / 60);
+      const s = String(totalSec % 60).padStart(2, '0');
+      document.getElementById('fileName').textContent =
+        `${file.name}  (${formatSize(file.size)} | ${m}:${s} min)`;
+      URL.revokeObjectURL(url);
+    });
+  }
+  function clearFile() {
+    selectedFile = null; fileInput.value = '';
+    document.getElementById('fileInfo').classList.remove('visible');
+    document.getElementById('transcribeBtn').disabled = true;
+    clearResult();
+  }
+  function formatSize(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+    return (b/1048576).toFixed(1) + ' MB';
+  }
+  function setSpinnerText(t) { document.getElementById('spinnerText').textContent = t; }
+
+  // ── Audio helpers ──────────────────────────────────────────────
+  async function decodeToMono(file) {
+    const arrayBuffer = await file.arrayBuffer();
+    const audioCtx = new AudioContext();
+    const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+    await audioCtx.close();
+    // mix down to mono at TARGET_SAMPLE_RATE
+    const offline = new OfflineAudioContext(1, Math.ceil(decoded.duration * TARGET_SAMPLE_RATE), TARGET_SAMPLE_RATE);
+    const src = offline.createBufferSource();
+    src.buffer = decoded;
+    src.connect(offline.destination);
+    src.start(0);
+    return offline.startRendering();
+  }
+
+  function bufferToWavBlob(audioBuffer) {
+    const samples = audioBuffer.getChannelData(0);
+    const dataLen = samples.length * 2;
+    const ab = new ArrayBuffer(44 + dataLen);
+    const view = new DataView(ab);
+    const sr = audioBuffer.sampleRate;
+    const write = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+    write(0, 'RIFF'); view.setUint32(4, 36 + dataLen, true);
+    write(8, 'WAVE'); write(12, 'fmt '); view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true);
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    write(36, 'data'); view.setUint32(40, dataLen, true);
+    let off = 44;
+    for (let i = 0; i < samples.length; i++) {
+      const v = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(off, v < 0 ? v * 0x8000 : v * 0x7FFF, true); off += 2;
+    }
+    return new Blob([ab], { type: 'audio/wav' });
+  }
+
+  async function callWhisper(wavBlob, chunkName) {
+    const needTimestamps = selectedFormat === 'vtt';
+    const model  = needTimestamps ? 'whisper-1' : 'gpt-4o-mini-transcribe';
+    const format = needTimestamps ? 'verbose_json' : 'json';
+    const fd = new FormData();
+    fd.append('file', wavBlob, chunkName);
+    fd.append('model', model);
+    fd.append('language', 'he');
+    fd.append('response_format', format);
+
+    // תמיד משתמש בפונקציה של Netlify — המפתח שמור בשרת
+    const res = await fetch('/api/transcribe', { method: 'POST', body: fd });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `שגיאת API ${res.status}`);
+    }
+    return res.json();
+  }
+
+  // ── Main transcription ─────────────────────────────────────────
+  async function startTranscription() {
+    if (!selectedFile) return;
+    const apiKey = null; // המפתח שמור בשרת
+
+    clearError(); clearResult();
+    document.getElementById('transcribeBtn').disabled = true;
+    document.getElementById('spinner').classList.add('visible');
+
+    try {
+      let allText = '';
+      let allSegments = [];
+
+      {
+        // תמיד פענוח, המרה ופיצול לחלקים
+        setSpinnerText('מפענח קובץ שמע...');
+        const monoBuffer = await decodeToMono(selectedFile);
+        const totalDuration = monoBuffer.duration;
+        const numChunks = Math.ceil(totalDuration / CHUNK_SECONDS);
+        const sr = monoBuffer.sampleRate;
+        const srcData = monoBuffer.getChannelData(0);
+
+        for (let i = 0; i < numChunks; i++) {
+          setSpinnerText(`מתמלל חלק ${i + 1} מתוך ${numChunks}...`);
+
+          const startSample = Math.floor(i * CHUNK_SECONDS * sr);
+          const endSample   = Math.min(startSample + Math.floor(CHUNK_SECONDS * sr), monoBuffer.length);
+          const chunkLen    = endSample - startSample;
+
+          const offCtx = new OfflineAudioContext(1, chunkLen, sr);
+          const chunkBuf = offCtx.createBuffer(1, chunkLen, sr);
+          chunkBuf.copyToChannel(srcData.slice(startSample, endSample), 0);
+
+          const wavBlob = bufferToWavBlob(chunkBuf);
+          const chunkOffset = i * CHUNK_SECONDS;
+
+          const data = await callWhisper(wavBlob, `chunk_${i}.wav`);
+
+          allText += (allText ? ' ' : '') + (data.text || '').trim();
+          (data.segments || []).forEach(seg => {
+            allSegments.push({ ...seg, start: seg.start + chunkOffset, end: seg.end + chunkOffset });
+          });
+        }
+      }
+
+      transcriptSegments = allSegments;
+      showResult(allText);
+
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      document.getElementById('transcribeBtn').disabled = false;
+      document.getElementById('spinner').classList.remove('visible');
+      setSpinnerText('מתמלל...');
+    }
+  }
+
+  // ── UI helpers ─────────────────────────────────────────────────
+  function showError(msg) { const b = document.getElementById('errorBox'); b.textContent = '⚠️ ' + msg; b.classList.add('visible'); }
+  function clearError() { document.getElementById('errorBox').classList.remove('visible'); }
+  function showResult(text) {
+    document.getElementById('transcript').value = text;
+    document.getElementById('charCount').textContent = `${text.length.toLocaleString()} תווים`;
+    document.getElementById('resultSection').classList.add('visible');
+  }
+  function clearResult() {
+    document.getElementById('resultSection').classList.remove('visible');
+    document.getElementById('transcript').value = '';
+    transcriptSegments = [];
+  }
+
+  // ── Downloads ──────────────────────────────────────────────────
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function baseName() {
+    return selectedFile ? selectedFile.name.replace(/\.[^.]+$/, '') : 'תמליל';
+  }
+
+  function downloadTxt() {
+    const text = document.getElementById('transcript').value;
+    if (!text) return;
+    triggerDownload(new Blob([text], { type: 'text/plain;charset=utf-8' }), baseName() + '_תמליל.txt');
+  }
+
+  function downloadVtt() {
+    if (!transcriptSegments.length) {
+      // No timestamps — generate VTT from plain text
+      const text = document.getElementById('transcript').value;
+      if (!text) return;
+      const lines = ['WEBVTT', ''];
+      text.split('\n').filter(l => l.trim()).forEach((line, i) => {
+        lines.push(String(i + 1));
+        lines.push('00:00:00.000 --> 99:59:59.999');
+        lines.push(line.trim());
+        lines.push('');
+      });
+      triggerDownload(new Blob([lines.join('\n')], { type: 'text/vtt;charset=utf-8' }), baseName() + '_תמליל.vtt');
+      return;
+    }
+    function toVttTime(s) {
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60),
+            sec = Math.floor(s % 60), ms = Math.round((s % 1) * 1000);
+      return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}.${String(ms).padStart(3,'0')}`;
+    }
+    const lines = ['WEBVTT', ''];
+    transcriptSegments.forEach((seg, i) => {
+      lines.push(String(i + 1));
+      lines.push(`${toVttTime(seg.start)} --> ${toVttTime(seg.end)}`);
+      lines.push(seg.text.trim());
+      lines.push('');
+    });
+    triggerDownload(new Blob([lines.join('\n')], { type: 'text/vtt;charset=utf-8' }), baseName() + '_תמליל.vtt');
+  }
+
+  function downloadWord() {
+    const text = document.getElementById('transcript').value;
+    if (!text) return;
+    const escaped = text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    const paragraphs = escaped.split('\n')
+      .map(l => `<p>${l || '&nbsp;'}</p>`)
+      .join('\n');
+    const fileName = selectedFile ? selectedFile.name : 'לא ידוע';
+    const today = new Date().toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office"
+  xmlns:w="urn:schemas-microsoft-com:office:word"
+  xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8">
+<style>
+  body  { font-family: Arial; font-size: 12pt; direction: rtl; margin: 2cm; }
+  h1    { font-family: Arial; font-size: 14pt; font-weight: bold; text-align: right; margin: 0 0 4pt; }
+  .sub  { font-family: Arial; font-size: 10pt; color: #555; text-align: right; margin: 0 0 16pt; }
+  hr    { border: none; border-top: 1px solid #ccc; margin: 0 0 14pt; }
+  p     { margin: 0 0 6pt; line-height: 1.5; text-align: right; }
+</style></head>
+<body dir="rtl">
+<h1>תמלול קובץ: ${fileName.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</h1>
+<p class="sub">תאריך: ${today}</p>
+<hr/>
+${paragraphs}
+</body></html>`;
+    triggerDownload(
+      new Blob(['\uFEFF' + html], { type: 'application/msword' }),
+      baseName() + '_תמליל.doc'
+    );
+  }
+</script>
+</body>
+</html>
